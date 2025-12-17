@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { MEMBERS } from './constants';
 import { Member, ViewMode, Role, SortOption, TeamPreset } from './types';
 import { MemberCard } from './components/MemberCard';
@@ -11,7 +11,19 @@ import { LayoutGrid, BarChart2, MessageSquare, Atom } from 'lucide-react';
 
 const App: React.FC = () => {
   // State
-  const [members, setMembers] = useState<Member[]>(MEMBERS);
+  // Initialize from local storage if available, otherwise use default MEMBERS
+  const [members, setMembers] = useState<Member[]>(() => {
+    try {
+      const savedData = localStorage.getItem('scitech_nexus_members');
+      if (savedData) {
+        return JSON.parse(savedData);
+      }
+    } catch (error) {
+      console.error("Failed to load local storage data:", error);
+    }
+    return MEMBERS;
+  });
+
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [viewMode, setViewMode] = useState<ViewMode>('grid');
   const [chatMode, setChatMode] = useState<'general' | 'skill_search'>('general');
@@ -24,6 +36,11 @@ const App: React.FC = () => {
   // Presets
   const [savedTeams, setSavedTeams] = useState<TeamPreset[]>([]);
 
+  // Persistence Effect
+  useEffect(() => {
+    localStorage.setItem('scitech_nexus_members', JSON.stringify(members));
+  }, [members]);
+
   // Filter Logic
   const getFilteredMembers = () => {
     let result = [...members];
@@ -33,8 +50,8 @@ const App: React.FC = () => {
       if (sortOption === 'name') return a.name.localeCompare(b.name);
       if (sortOption === 'role') return a.role.localeCompare(b.role);
       if (sortOption === 'skillAvg') {
-        const avgA = Object.values(a.hardSkills).reduce((acc, v) => acc + v, 0);
-        const avgB = Object.values(b.hardSkills).reduce((acc, v) => acc + v, 0);
+        const avgA = Object.values(a.hardSkills).reduce((acc: number, v: number) => acc + v, 0);
+        const avgB = Object.values(b.hardSkills).reduce((acc: number, v: number) => acc + v, 0);
         return avgB - avgA;
       }
       return 0;
@@ -78,7 +95,7 @@ const App: React.FC = () => {
 
   const handleMemberUpdate = (updatedMember: Member) => {
     setMembers(prev => prev.map(m => m.id === updatedMember.id ? updatedMember : m));
-    setSelectedMemberDetail(updatedMember); // Update modal view
+    setSelectedMemberDetail(updatedMember); // Update modal view to reflect changes immediately
   };
 
   const handleAiSkillSearch = () => {
